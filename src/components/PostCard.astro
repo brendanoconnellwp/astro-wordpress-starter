@@ -1,0 +1,56 @@
+---
+import type { WPPost } from "../types/wordpress";
+import FeaturedImage from "./FeaturedImage.astro";
+import { siteConfig } from "../lib/config";
+import { sanitizeHtml, sanitizeTitle } from "../lib/sanitize";
+
+interface Props {
+  post: WPPost;
+  basePath?: string;
+}
+
+const { post, basePath = "/blog" } = Astro.props;
+
+const title = sanitizeTitle(post.title?.rendered || post.slug);
+const excerpt = sanitizeHtml(post.excerpt?.rendered || "");
+const date = post.date
+  ? new Date(post.date).toLocaleDateString(siteConfig.dateLocale, { year: "numeric", month: "long", day: "numeric" })
+  : "";
+
+const categories = post._embedded?.["wp:term"]?.[0] || [];
+const href = `${basePath}/${post.slug}`;
+---
+
+<article class="group bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow">
+  <a href={href} class="block aspect-video overflow-hidden">
+    <FeaturedImage
+      post={post}
+      class="w-full h-full group-hover:scale-105 transition-transform duration-300"
+    />
+  </a>
+
+  <div class="p-5">
+    {categories.length > 0 && (
+      <div class="flex flex-wrap gap-2 mb-2">
+        {categories.map((cat) => (
+          <span class="text-xs font-medium text-brand bg-brand-light px-2 py-0.5 rounded">
+            {cat.name}
+          </span>
+        ))}
+      </div>
+    )}
+
+    <h2 class="text-lg font-semibold mb-2">
+      <a
+        href={href}
+        class="text-gray-900 hover:text-brand transition-colors"
+      >
+        {title}
+      </a>
+    </h2>
+
+    {excerpt && <div class="text-sm text-gray-500 line-clamp-3 mb-3" set:html={excerpt} />}
+
+    {date && <time datetime={post.date} class="text-xs text-gray-400">{date}</time>}
+  </div>
+</article>

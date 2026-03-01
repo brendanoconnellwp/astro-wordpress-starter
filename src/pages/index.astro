@@ -1,0 +1,81 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PostCard from "../components/PostCard.astro";
+import FeaturedImage from "../components/FeaturedImage.astro";
+import FlexibleContent from "../components/FlexibleContent.astro";
+import ACFFields from "../components/ACFFields.astro";
+import { getSiteSettings, getPageById, getPostsPaginated, transformContent } from "../lib/wordpress";
+import { siteConfig } from "../lib/config";
+import { sanitizeTitle } from "../lib/sanitize";
+import type { ACFFlexibleLayout } from "../types/wordpress";
+
+const settings = await getSiteSettings();
+
+let frontPage = null;
+if (settings.show_on_front === "page" && settings.page_on_front) {
+  frontPage = await getPageById(settings.page_on_front);
+}
+
+const { data: latestPosts } = await getPostsPaginated(1, siteConfig.homepagePostCount);
+
+const flexContent = (frontPage?.acf?.flexible_content as ACFFlexibleLayout[] | undefined) || [];
+const acfFields = frontPage?.acf || {};
+---
+
+<BaseLayout title={frontPage ? sanitizeTitle(frontPage.title.rendered) : "Home"}>
+  {frontPage ? (
+    <>
+      {/* Static front page */}
+      <article class="max-w-4xl mx-auto px-4 py-12">
+        <h1 class="text-4xl font-bold mb-6">{sanitizeTitle(frontPage.title.rendered)}</h1>
+        {frontPage._embedded?.["wp:featuredmedia"]?.[0] && (
+          <FeaturedImage post={frontPage} class="w-full rounded-xl mb-8" />
+        )}
+        <div class="wp-content" set:html={transformContent(frontPage.content.rendered)} />
+      </article>
+
+      {flexContent.length > 0 && <FlexibleContent layouts={flexContent} />}
+
+      {Object.keys(acfFields).length > 0 && (
+        <div class="max-w-4xl mx-auto px-4 pb-12">
+          <ACFFields fields={acfFields} exclude={["flexible_content"]} />
+        </div>
+      )}
+
+      {/* Latest posts section */}
+      {latestPosts.length > 0 && (
+        <section class="max-w-6xl mx-auto px-4 py-12 border-t border-gray-200">
+          <h2 class="text-2xl font-bold mb-8">Latest Posts</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {latestPosts.map((post) => (
+              <PostCard post={post} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  ) : (
+    <>
+      {/* Latest posts as homepage */}
+      <section class="max-w-6xl mx-auto px-4 py-12">
+        <h1 class="text-4xl font-bold mb-8">Latest Posts</h1>
+        {latestPosts.length > 0 ? (
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {latestPosts.map((post) => (
+              <PostCard post={post} />
+            ))}
+          </div>
+        ) : (
+          <p class="text-gray-500">No posts found. Connect a WordPress site to get started.</p>
+        )}
+        {latestPosts.length > 0 && (
+          <div class="mt-8 text-center">
+            <a href="/blog" class="text-brand hover:underline font-medium">
+              View all posts &rarr;
+            </a>
+          </div>
+        )}
+      </section>
+    </>
+  )}
+</BaseLayout>

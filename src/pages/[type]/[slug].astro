@@ -1,0 +1,82 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import FeaturedImage from "../../components/FeaturedImage.astro";
+import FlexibleContent from "../../components/FlexibleContent.astro";
+import ACFFields from "../../components/ACFFields.astro";
+import { getPostTypes, getPostsByType, getPostByTypeAndSlug, transformContent } from "../../lib/wordpress";
+import { siteConfig } from "../../lib/config";
+import { sanitizeTitle } from "../../lib/sanitize";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import type { ACFFlexibleLayout } from "../../types/wordpress";
+
+export const getStaticPaths = (async () => {
+  const reserved = ["blog", "api", "preview", "search"];
+  const types = await getPostTypes();
+  const paths = [];
+
+  for (const t of types) {
+    if (reserved.includes(t.slug)) continue;
+
+    const posts = await getPostsByType(t.rest_base);
+    for (const post of posts) {
+      paths.push({
+        params: { type: t.slug, slug: post.slug },
+        props: { postType: t },
+      });
+    }
+  }
+
+  return paths;
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { type, slug } = Astro.params;
+const { postType } = Astro.props as Props;
+
+const post = await getPostByTypeAndSlug(postType.rest_base, String(slug));
+
+if (!post) {
+  return Astro.redirect("/404");
+}
+
+const date = new Date(post.date).toLocaleDateString(siteConfig.dateLocale, {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+
+const flexContent = (post.acf?.flexible_content as ACFFlexibleLayout[] | undefined) || [];
+const acfFields = post.acf || {};
+---
+
+<BaseLayout title={sanitizeTitle(post.title.rendered)}>
+  <article class="max-w-4xl mx-auto px-4 py-12">
+    <nav class="mb-6 text-sm text-gray-500">
+      <a href={`/${type}`} class="hover:text-brand transition-colors">{postType.name}</a>
+      <span class="mx-2">/</span>
+      <span>{sanitizeTitle(post.title.rendered)}</span>
+    </nav>
+
+    <h1 class="text-4xl font-bold mb-4">{sanitizeTitle(post.title.rendered)}</h1>
+    <time datetime={post.date} class="text-sm text-gray-500 block mb-8">{date}</time>
+
+    {post._embedded?.["wp:featuredmedia"]?.[0] && (
+      <FeaturedImage post={post} class="w-full rounded-xl mb-8" />
+    )}
+
+    <div class="wp-content" set:html={transformContent(post.content.rendered)} />
+
+    {flexContent.length > 0 && (
+      <div class="mt-12">
+        <FlexibleContent layouts={flexContent} />
+      </div>
+    )}
+
+    {Object.keys(acfFields).length > 0 && (
+      <div class="mt-8 pt-8 border-t border-gray-200">
+        <ACFFields fields={acfFields} exclude={["flexible_content"]} />
+      </div>
+    )}
+  </article>
+</BaseLayout>

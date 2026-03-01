@@ -1,0 +1,34 @@
+---
+import type { ACFLink } from "../../types/wordpress";
+
+interface Props {
+  heading?: string;
+  text?: string;
+  link?: ACFLink;
+  button?: ACFLink;
+  background_color?: string;
+  [key: string]: unknown;
+}
+
+const { heading, text, link, button, background_color } = Astro.props;
+const cta = link || button;
+---
+
+<section
+  class="py-16 px-4"
+  style={background_color ? `background-color: ${background_color}` : undefined}
+>
+  <div class="max-w-3xl mx-auto text-center bg-brand text-white rounded-2xl px-8 py-12">
+    {heading && <h2 class="text-3xl font-bold mb-4">{heading}</h2>}
+    {text && <p class="text-lg text-white/80 mb-8">{text}</p>}
+    {cta?.url && (
+      <a
+        href={cta.url}
+        target={cta.target || "_self"}
+        class="inline-block px-8 py-3 bg-white text-brand font-semibold rounded-lg hover:bg-brand-light transition-colors"
+      >
+        {cta.title || "Get Started"}
+      </a>
+    )}
+  </div>
+</section>

@@ -1,0 +1,41 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import PostCard from "../../../components/PostCard.astro";
+import { getTerms, getTermBySlug, getPostsByTerm } from "../../../lib/wordpress";
+import type { GetStaticPaths } from "astro";
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const categories = await getTerms("categories");
+  return categories.map((cat) => ({
+    params: { slug: cat.slug },
+  }));
+};
+
+const { slug } = Astro.params;
+const category = await getTermBySlug("categories", String(slug));
+
+if (!category) {
+  return Astro.redirect("/404");
+}
+
+const { data: posts } = await getPostsByTerm("categories", category.id, 1, 100);
+---
+
+<BaseLayout title={`Category: ${category.name}`}>
+  <section class="max-w-6xl mx-auto px-4 py-12">
+    <h1 class="text-4xl font-bold mb-2">Category: {category.name}</h1>
+    {category.description && (
+      <p class="text-gray-500 mb-8">{category.description}</p>
+    )}
+
+    {posts.length > 0 ? (
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {posts.map((post) => (
+          <PostCard post={post} />
+        ))}
+      </div>
+    ) : (
+      <p class="text-gray-500">No posts found in this category.</p>
+    )}
+  </section>
+</BaseLayout>

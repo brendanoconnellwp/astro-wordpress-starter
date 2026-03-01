@@ -1,0 +1,57 @@
+---
+import Navigation from "./Navigation.astro";
+import { getMenuTree, getPages, getTerms } from "../lib/wordpress";
+import { siteConfig } from "../lib/config";
+import type { WPMenuTreeItem } from "../types/wordpress";
+
+let footerMenu = await getMenuTree(siteConfig.menus.footer);
+
+// Fallback: build footer nav from WordPress content
+if (footerMenu.length === 0) {
+  const [pages, categories] = await Promise.all([
+    getPages(),
+    getTerms("categories"),
+  ]);
+
+  const items: WPMenuTreeItem[] = [];
+
+  items.push({ id: -1, title: "Blog", url: "/blog", classes: [], children: [] });
+
+  for (const cat of categories.filter((c) => c.count > 0 && c.slug !== "uncategorized")) {
+    items.push({ id: cat.id, title: cat.name, url: `/blog/category/${cat.slug}`, classes: [], children: [] });
+  }
+
+  for (const page of pages.filter((p) => p.parent === 0)) {
+    items.push({ id: page.id, title: page.title.rendered, url: `/${page.slug}`, classes: [], children: [] });
+  }
+
+  footerMenu = items;
+}
+
+const year = new Date().getFullYear();
+---
+
+<footer class="border-t border-gray-200 bg-gray-50 mt-auto">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="flex flex-col md:flex-row justify-between gap-8">
+      <div>
+        <a href="/" class="text-lg font-bold text-gray-900">{siteConfig.name}</a>
+        {siteConfig.tagline && (
+          <p class="mt-2 text-sm text-gray-500 max-w-xs">
+            {siteConfig.tagline}
+          </p>
+        )}
+      </div>
+
+      {footerMenu.length > 0 && (
+        <nav aria-label="Footer navigation">
+          <Navigation items={footerMenu} class="flex flex-wrap gap-x-6 gap-y-2" />
+        </nav>
+      )}
+    </div>
+
+    <div class="mt-8 pt-6 border-t border-gray-200 text-sm text-gray-400 text-center">
+      &copy; {year} — Built with WordPress &amp; Astro
+    </div>
+  </div>
+</footer>

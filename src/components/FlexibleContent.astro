@@ -1,0 +1,44 @@
+---
+import type { ACFFlexibleLayout } from "../types/wordpress";
+import HeroBlock from "./blocks/HeroBlock.astro";
+import TextBlock from "./blocks/TextBlock.astro";
+import ImageTextBlock from "./blocks/ImageTextBlock.astro";
+import ImageGalleryBlock from "./blocks/ImageGalleryBlock.astro";
+import CallToActionBlock from "./blocks/CallToActionBlock.astro";
+import CardGridBlock from "./blocks/CardGridBlock.astro";
+
+interface Props {
+  layouts: ACFFlexibleLayout[];
+}
+
+const { layouts } = Astro.props;
+
+const blockMap: Record<string, any> = {
+  hero: HeroBlock,
+  text: TextBlock,
+  text_block: TextBlock,
+  image_text: ImageTextBlock,
+  image_gallery: ImageGalleryBlock,
+  gallery: ImageGalleryBlock,
+  call_to_action: CallToActionBlock,
+  cta: CallToActionBlock,
+  card_grid: CardGridBlock,
+  cards: CardGridBlock,
+};
+---
+
+{layouts.map((layout) => {
+  const Component = blockMap[layout.acf_fc_layout];
+
+  if (!Component) {
+    return import.meta.env.DEV ? (
+      <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 my-4">
+        <p class="text-yellow-800 text-sm">
+          Unknown block type: <code class="font-mono">{layout.acf_fc_layout}</code>
+        </p>
+      </div>
+    ) : null;
+  }
+
+  return <Component {...layout} />;
+})}

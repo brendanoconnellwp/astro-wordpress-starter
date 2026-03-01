@@ -1,0 +1,43 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PostCard from "../../components/PostCard.astro";
+import { getPostTypes, getPostsByType } from "../../lib/wordpress";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+
+export const getStaticPaths = (async () => {
+  const types = await getPostTypes();
+
+  return types
+    .filter((t) => !["blog", "api", "preview", "search"].includes(t.slug))
+    .map((t) => ({
+      params: { type: t.slug },
+      props: { postType: t },
+    }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { type } = Astro.params;
+const { postType } = Astro.props as Props;
+
+const posts = await getPostsByType(postType.rest_base);
+---
+
+<BaseLayout title={postType.name}>
+  <section class="max-w-6xl mx-auto px-4 py-12">
+    <h1 class="text-4xl font-bold mb-2">{postType.name}</h1>
+    {postType.description && (
+      <p class="text-gray-500 mb-8">{postType.description}</p>
+    )}
+
+    {posts.length > 0 ? (
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {posts.map((post) => (
+          <PostCard post={post} basePath={`/${type}`} />
+        ))}
+      </div>
+    ) : (
+      <p class="text-gray-500">No {postType.name.toLowerCase()} found.</p>
+    )}
+  </section>
+</BaseLayout>

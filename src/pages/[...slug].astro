@@ -1,0 +1,60 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import FeaturedImage from "../components/FeaturedImage.astro";
+import FlexibleContent from "../components/FlexibleContent.astro";
+import ACFFields from "../components/ACFFields.astro";
+import { getPages, getPostTypes, buildPagePaths, transformContent } from "../lib/wordpress";
+import { sanitizeTitle } from "../lib/sanitize";
+import type { GetStaticPaths } from "astro";
+import type { ACFFlexibleLayout, WPPage } from "../types/wordpress";
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const [pages, cpts] = await Promise.all([getPages(), getPostTypes()]);
+
+  const cptSlugs = new Set([
+    ...cpts.map((t) => t.slug),
+    "blog", "api", "preview", "search",
+  ]);
+
+  const pagePaths = buildPagePaths(pages);
+
+  return pagePaths
+    .filter(({ slug }) => {
+      const firstSegment = slug.split("/")[0];
+      return !cptSlugs.has(firstSegment);
+    })
+    .map(({ slug, page }) => ({
+      params: { slug },
+      props: { page },
+    }));
+};
+
+const { page } = Astro.props as { page: WPPage };
+
+const flexContent = (page.acf?.flexible_content as ACFFlexibleLayout[] | undefined) || [];
+const acfFields = page.acf || {};
+---
+
+<BaseLayout title={sanitizeTitle(page.title.rendered)}>
+  <article class="max-w-4xl mx-auto px-4 py-12">
+    <h1 class="text-4xl font-bold mb-8">{sanitizeTitle(page.title.rendered)}</h1>
+
+    {page._embedded?.["wp:featuredmedia"]?.[0] && (
+      <FeaturedImage post={page} class="w-full rounded-xl mb-8" />
+    )}
+
+    <div class="wp-content" set:html={transformContent(page.content.rendered)} />
+
+    {flexContent.length > 0 && (
+      <div class="mt-12">
+        <FlexibleContent layouts={flexContent} />
+      </div>
+    )}
+
+    {Object.keys(acfFields).length > 0 && (
+      <div class="mt-8 pt-8 border-t border-gray-200">
+        <ACFFields fields={acfFields} exclude={["flexible_content"]} />
+      </div>
+    )}
+  </article>
+</BaseLayout>

@@ -1,0 +1,121 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import FeaturedImage from "../../components/FeaturedImage.astro";
+import FlexibleContent from "../../components/FlexibleContent.astro";
+import ACFFields from "../../components/ACFFields.astro";
+import { getPosts, getPostBySlug, transformContent } from "../../lib/wordpress";
+import { siteConfig } from "../../lib/config";
+import { sanitizeTitle } from "../../lib/sanitize";
+import type { GetStaticPaths } from "astro";
+import type { ACFFlexibleLayout } from "../../types/wordpress";
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const posts = await getPosts();
+  // Posts come sorted by date descending (newest first)
+  return posts.map((post, i) => ({
+    params: { slug: post.slug },
+    props: {
+      prev: posts[i - 1] ? { slug: posts[i - 1].slug, title: posts[i - 1].title.rendered } : null,
+      next: posts[i + 1] ? { slug: posts[i + 1].slug, title: posts[i + 1].title.rendered } : null,
+    },
+  }));
+};
+
+const { slug } = Astro.params;
+const { prev, next } = Astro.props as { prev: { slug: string; title: string } | null; next: { slug: string; title: string } | null };
+const post = await getPostBySlug(String(slug));
+
+if (!post) {
+  return Astro.redirect("/404");
+}
+
+const date = new Date(post.date).toLocaleDateString(siteConfig.dateLocale, {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+
+const categories = post._embedded?.["wp:term"]?.[0] || [];
+const tags = post._embedded?.["wp:term"]?.[1] || [];
+const author = post._embedded?.author?.[0];
+
+const flexContent = (post.acf?.flexible_content as ACFFlexibleLayout[] | undefined) || [];
+const acfFields = post.acf || {};
+---
+
+<BaseLayout title={sanitizeTitle(post.title.rendered)}>
+  <article class="max-w-4xl mx-auto px-4 py-12">
+    <header class="mb-8">
+      {categories.length > 0 && (
+        <div class="flex flex-wrap gap-2 mb-4">
+          {categories.map((cat) => (
+            <a
+              href={`/blog/category/${cat.slug}`}
+              class="text-sm font-medium text-brand bg-brand-light px-3 py-1 rounded-full hover:bg-brand-light/70 transition-colors"
+            >
+              {cat.name}
+            </a>
+          ))}
+        </div>
+      )}
+
+      <h1 class="text-4xl font-bold mb-4">{sanitizeTitle(post.title.rendered)}</h1>
+
+      <div class="flex items-center gap-4 text-sm text-gray-500">
+        {author && <span>By {author.name}</span>}
+        <time datetime={post.date}>{date}</time>
+      </div>
+    </header>
+
+    {post._embedded?.["wp:featuredmedia"]?.[0] && (
+      <FeaturedImage post={post} class="w-full rounded-xl mb-8" />
+    )}
+
+    <div class="wp-content" set:html={transformContent(post.content.rendered)} />
+
+    {flexContent.length > 0 && (
+      <div class="mt-12">
+        <FlexibleContent layouts={flexContent} />
+      </div>
+    )}
+
+    {Object.keys(acfFields).length > 0 && (
+      <div class="mt-8 pt-8 border-t border-gray-200">
+        <h2 class="text-xl font-bold mb-4">Additional Information</h2>
+        <ACFFields fields={acfFields} exclude={["flexible_content"]} />
+      </div>
+    )}
+
+    {tags.length > 0 && (
+      <div class="mt-8 pt-8 border-t border-gray-200">
+        <div class="flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <a
+              href={`/blog/tag/${tag.slug}`}
+              class="text-sm text-gray-600 bg-gray-100 px-3 py-1 rounded-full hover:bg-gray-200 transition-colors"
+            >
+              #{tag.name}
+            </a>
+          ))}
+        </div>
+      </div>
+    )}
+
+    {(prev || next) && (
+      <nav class="mt-12 pt-8 border-t border-gray-200 grid grid-cols-2 gap-4" aria-label="Post navigation">
+        {prev ? (
+          <a href={`/blog/${prev.slug}`} class="group text-left">
+            <span class="text-xs font-medium text-gray-400 uppercase tracking-wide">&larr; Newer</span>
+            <p class="text-sm font-medium text-gray-700 group-hover:text-brand transition-colors mt-1 line-clamp-2">{sanitizeTitle(prev.title)}</p>
+          </a>
+        ) : <div />}
+        {next && (
+          <a href={`/blog/${next.slug}`} class="group text-right">
+            <span class="text-xs font-medium text-gray-400 uppercase tracking-wide">Older &rarr;</span>
+            <p class="text-sm font-medium text-gray-700 group-hover:text-brand transition-colors mt-1 line-clamp-2">{sanitizeTitle(next.title)}</p>
+          </a>
+        )}
+      </nav>
+    )}
+  </article>
+</BaseLayout>

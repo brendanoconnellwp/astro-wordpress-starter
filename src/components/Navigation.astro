@@ -1,0 +1,54 @@
+---
+import type { WPMenuTreeItem } from "../types/wordpress";
+
+interface Props {
+  items: WPMenuTreeItem[];
+  class?: string;
+  depth?: number;
+}
+
+const { items, class: className = "", depth = 0 } = Astro.props;
+const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
+
+function isActive(href: string): boolean {
+  if (href === "/") return currentPath === "/";
+  const normalized = href.replace(/\/$/, "");
+  return currentPath === normalized || currentPath.startsWith(normalized + "/");
+}
+---
+
+<ul class:list={[className, depth > 0 && "min-w-48 bg-white border border-gray-200 rounded-lg shadow-lg p-1"]}>
+  {items.map((item) => {
+    const href = item.url.replace(/\/$/, "") || "/";
+    const active = isActive(href);
+    const hasChildren = item.children.length > 0;
+
+    return (
+      <li class:list={["relative", hasChildren && "group"]}>
+        <a
+          href={item.url}
+          class:list={[
+            "block px-3 py-2 text-sm transition-colors rounded-md whitespace-nowrap",
+            active
+              ? "text-brand font-semibold bg-brand-light"
+              : "text-gray-700 hover:text-brand hover:bg-gray-50",
+            ...item.classes,
+          ]}
+          aria-current={currentPath === href ? "page" : undefined}
+        >
+          {item.title}
+          {hasChildren && depth === 0 && (
+            <svg class="inline-block w-3.5 h-3.5 ml-1 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          )}
+        </a>
+        {hasChildren && (
+          <div class:list={[depth === 0 ? "absolute left-0 top-full pt-1 hidden group-hover:block z-50" : ""]}>
+            <Astro.self items={item.children} depth={depth + 1} />
+          </div>
+        )}
+      </li>
+    );
+  })}
+</ul>

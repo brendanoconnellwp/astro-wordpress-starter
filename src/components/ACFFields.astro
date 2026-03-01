@@ -1,0 +1,98 @@
+---
+import type { ACFImage, ACFLink } from "../types/wordpress";
+import { sanitizeHtml } from "../lib/sanitize";
+
+interface Props {
+  fields: Record<string, unknown>;
+  exclude?: string[];
+}
+
+const { fields, exclude = [] } = Astro.props;
+
+const entries = Object.entries(fields).filter(
+  ([key, value]) =>
+    !exclude.includes(key) &&
+    value !== null &&
+    value !== undefined &&
+    value !== "" &&
+    key !== "flexible_content" &&
+    !key.startsWith("_"),
+);
+
+function isImage(value: unknown): value is ACFImage {
+  return typeof value === "object" && value !== null && "url" in value && "alt" in value;
+}
+
+function isLink(value: unknown): value is ACFLink {
+  return typeof value === "object" && value !== null && "url" in value && "title" in value && !("alt" in value);
+}
+---
+
+{entries.length > 0 && (
+  <div class="space-y-4">
+    {entries.map(([key, value]) => {
+      const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+      if (isImage(value)) {
+        return (
+          <figure>
+            <img src={value.url} alt={value.alt} width={value.width} height={value.height} loading="lazy" class="rounded-lg max-w-full" />
+          </figure>
+        );
+      }
+
+      if (isLink(value)) {
+        return (
+          <p>
+            <strong class="text-gray-700">{label}:</strong>{" "}
+            <a href={value.url} target={value.target || "_self"} class="text-brand hover:underline">
+              {value.title || value.url}
+            </a>
+          </p>
+        );
+      }
+
+      if (typeof value === "boolean") {
+        return (
+          <p>
+            <strong class="text-gray-700">{label}:</strong>{" "}
+            <span>{value ? "Yes" : "No"}</span>
+          </p>
+        );
+      }
+
+      if (typeof value === "string" && value.includes("<")) {
+        return (
+          <div>
+            <strong class="text-gray-700 block mb-1">{label}</strong>
+            <div class="wp-content" set:html={sanitizeHtml(value)} />
+          </div>
+        );
+      }
+
+      if (typeof value === "string" || typeof value === "number") {
+        return (
+          <p>
+            <strong class="text-gray-700">{label}:</strong>{" "}
+            <span>{value}</span>
+          </p>
+        );
+      }
+
+      if (Array.isArray(value)) {
+        return (
+          <div>
+            <strong class="text-gray-700 block mb-1">{label}</strong>
+            <ul class="list-disc pl-5 space-y-1">
+              {value.map((item) => (
+                <li>{typeof item === "object" ? JSON.stringify(item) : String(item)}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      }
+
+      return null;
+    })}
+  </div>
+)}

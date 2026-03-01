@@ -1,0 +1,90 @@
+---
+import Navigation from "./Navigation.astro";
+import { getMenuTree, getPostTypes, getPages, getTerms } from "../lib/wordpress";
+import { siteConfig } from "../lib/config";
+import type { WPMenuTreeItem } from "../types/wordpress";
+
+let menuItems = await getMenuTree(siteConfig.menus.primary);
+
+// Fallback: build nav from actual WordPress content when no WP menu is configured
+if (menuItems.length === 0) {
+  const [cpts, pages, categories] = await Promise.all([
+    getPostTypes(),
+    getPages(),
+    getTerms("categories"),
+  ]);
+
+  const items: WPMenuTreeItem[] = [];
+
+  // Blog link
+  items.push({ id: -1, title: "Blog", url: "/blog", classes: [], children: [] });
+
+  // Categories as children under Blog — only those with posts
+  const catChildren = categories
+    .filter((c) => c.count > 0 && c.slug !== "uncategorized")
+    .map((c) => ({
+      id: c.id,
+      title: c.name,
+      url: `/blog/category/${c.slug}`,
+      classes: [],
+      children: [],
+    }));
+  if (catChildren.length > 0) {
+    items[0].children = catChildren;
+  }
+
+  // CPT archives
+  for (const cpt of cpts) {
+    items.push({ id: -100 - cpts.indexOf(cpt), title: cpt.name, url: `/${cpt.slug}`, classes: [], children: [] });
+  }
+
+  // Top-level pages (no parent)
+  for (const page of pages.filter((p) => p.parent === 0)) {
+    items.push({ id: page.id, title: page.title.rendered, url: `/${page.slug}`, classes: [], children: [] });
+  }
+
+  menuItems = items;
+}
+---
+
+<header class="border-b border-gray-200 bg-white sticky top-0 z-50">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <a href="/" class="text-xl font-bold text-gray-900 hover:text-brand transition-colors">
+        {siteConfig.name}
+      </a>
+
+      {menuItems.length > 0 && (
+        <nav class="hidden md:block" aria-label="Primary navigation">
+          <Navigation items={menuItems} class="flex items-center gap-1" />
+        </nav>
+      )}
+
+      <button
+        id="mobile-menu-btn"
+        class="md:hidden p-2 text-gray-600 hover:text-gray-900"
+        aria-label="Toggle menu"
+        aria-expanded="false"
+      >
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </div>
+
+    {menuItems.length > 0 && (
+      <nav id="mobile-menu" class="hidden md:hidden pb-4" aria-label="Mobile navigation">
+        <Navigation items={menuItems} class="space-y-1" />
+      </nav>
+    )}
+  </div>
+</header>
+
+<script>
+  const btn = document.getElementById("mobile-menu-btn");
+  const menu = document.getElementById("mobile-menu");
+  btn?.addEventListener("click", () => {
+    const open = menu?.classList.toggle("hidden") === false;
+    btn.setAttribute("aria-expanded", String(open));
+  });
+</script>
